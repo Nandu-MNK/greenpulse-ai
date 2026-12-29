@@ -1,0 +1,140 @@
+// KrishiSathi AI — Prisma Schema (PostgreSQL + pgvector ready)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model FarmerProfile {
+  id            String     @id @default(cuid())
+  name          String
+  phoneOrEmail  String     @unique
+  preferredLang String     @default("en")
+  unitSystem    String     @default("local") // "local" (acres) | "metric" (hectares)
+  createdAt     DateTime   @default(now())
+  plots         FarmPlot[]
+
+  @@index([phoneOrEmail])
+}
+
+model FarmPlot {
+  id             String            @id @default(cuid())
+  farmerId       String
+  farmer         FarmerProfile     @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  label          String
+  state          String
+  district       String
+  village        String?
+  lat            Float
+  lng            Float
+  areaAcres      Float
+  soilType       String
+  soilPh         Float?
+  irrigationType String
+  createdAt      DateTime          @default(now())
+  sessions       AdvisorySession[]
+
+  @@index([farmerId])
+  @@index([state, district])
+}
+
+model AdvisorySession {
+  id                  String                  @id @default(cuid())
+  plotId              String
+  plot                FarmPlot                @relation(fields: [plotId], references: [id], onDelete: Cascade)
+  cropName            String
+  intercropHistory    String?
+  growthStage         String
+  season              String
+  symptomsJson        Json
+  imageUrlsJson       Json
+  weatherSnapshotJson Json
+  soilSnapshotJson    Json?
+  marketSnapshotJson  Json?
+  requestConfigJson   Json?
+  idempotencyKey      String?                 @unique
+  status              String                  @default("processing") // "processing" | "completed" | "failed"
+  createdAt           DateTime                @default(now())
+  recommendation      AdvisoryRecommendation?
+  feedbacks           FieldFeedback[]
+  auditLogs           AuditLog[]
+
+  @@index([plotId, createdAt(sort: Desc)])
+  @@index([cropName, season])
+}
+
+model AdvisoryRecommendation {
+  id                 String          @id @default(cuid())
+  sessionId          String          @unique
+  session            AdvisorySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  summary            String
+  confidenceScore    Float
+  confidenceLevel    String          // "high" | "medium" | "low"
+  diagnosisJson      Json
+  scheduleJson       Json
+  irrigationPlanJson Json
+  nutrientPlanJson   Json
+  ipmPlanJson        Json
+  economicsJson      Json?
+  riskFlagsJson      Json
+  citationsJson      Json
+  checklistJson      Json
+  escalationJson     Json?
+  modelVersion       String
+  promptVersion      String          @default("v2.1.0")
+  latencyMs          Int             @default(0)
+  tokenUsageJson     Json?
+  retrievalHitCount  Int             @default(0)
+  createdAt          DateTime        @default(now())
+}
+
+model FieldFeedback {
+  id            String          @id @default(cuid())
+  sessionId     String
+  session       AdvisorySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  outcomeStatus String          // "applied" | "partial" | "skipped" | "issue"
+  rating        Int
+  notes         String?
+  createdAt     DateTime        @default(now())
+
+  @@index([sessionId, createdAt(sort: Desc)])
+}
+
+model AgronomyDocument {
+  id              String   @id @default(cuid())
+  title           String
+  region          String
+  crop            String
+  season          String?
+  sourceAgency    String
+  effectiveYear   Int
+  chunkText       String
+  tagsJson        Json?
+  embeddingVector Json     // Float[] array (compatible with pgvector migration)
+  createdAt       DateTime @default(now())
+
+  @@index([crop, region])
+  @@index([effectiveYear])
+}
+
+model AuditLog {
+  id                   String           @id @default(cuid())
+  requestId            String
+  sessionId            String?
+  session              AdvisorySession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  eventType            String
+  provider             String
+  modelVersion         String
+  promptVersion        String
+  latencyMs            Int
+  tokenUsageJson       Json?
+  retrievalHitCount    Int              @default(0)
+  guardrailActionsJson Json
+  createdAt            DateTime         @default(now())
+
+  @@index([sessionId])
+  @@index([eventType, createdAt(sort: Desc)])
+}

@@ -1,0 +1,18 @@
+{
+  "name": "GreenPulse AI — Crop Advisory Assistant",
+  "short_name": "GreenPulse",
+  "description": "AI-powered offline-ready agriculture crop advisory with RAG citations and safety guardrails.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF8F3",
+  "theme_color": "#1B4332",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
